@@ -1,4 +1,4 @@
-"""Bothost, один процесс. Таймер отсчитывается от начала проверки."""
+"""Один процесс. Таймер отсчитывается от начала проверки."""
 
 import os
 import sys
@@ -31,7 +31,7 @@ def main():
     os.umask(0o077)
     os.environ["KGK_SERVER"]="1"
     log = setup()
-    config()
+    cfg=config()
     with Path("data/cloud.lock").open("a") as lock:
         try:
             fcntl.flock(lock,fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -39,6 +39,15 @@ def main():
             sys.exit("Уже работает один экземпляр")
         if "--check" in sys.argv or os.getenv("CHECK_ONLY")=="1":
             sys.exit(tick(False))
+        from bot import Telegram
+        from config import GROUP_ID
+        try:
+            api=Telegram(cfg["BOT_TOKEN"])
+            me=api.call("getMe")
+            member=api.call("getChatMember",chat_id=GROUP_ID,user_id=me["id"])
+            log.info("Telegram @%s, статус в группе: %s",me["username"],member["status"])
+        except Exception as exc:
+            log.warning("Не удалось проверить Telegram: %s",type(exc).__name__)
         log.info("Автоматический режим, интервал 600 секунд")
         poll()
 
